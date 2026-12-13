@@ -17,10 +17,15 @@ const ErrorText = {
 
 const form = document.querySelector('.img-upload__form');
 const fileInput = form.querySelector('.img-upload__input');
+const preview = form.querySelector('.img-upload__preview img');
+const defaultPreview = preview.src;
+const effectPreviews = form.querySelectorAll('.effects__preview');
 const overlay = form.querySelector('.img-upload__overlay');
 const submitButton = form.querySelector('.img-upload__submit');
 const hashtagsInput = form.querySelector('.text__hashtags');
 const commentInput = form.querySelector('.text__description');
+
+let previewUrl = '';
 
 const pristine = new Pristine(form, {
   classTo: 'img-upload__field-wrapper',
@@ -63,10 +68,47 @@ const onTextFieldKeydown = (evt) => {
   }
 };
 
-const onFileInputChange = () => {
-  if (fileInput.value) {
-    openUploadForm();
+const resetPreview = () => {
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = '';
   }
+
+  preview.src = defaultPreview;
+  effectPreviews.forEach((effect) => {
+    effect.style.backgroundImage = '';
+  });
+};
+
+const onFileInputChange = async () => {
+  const [file] = fileInput.files;
+  if (!file) {
+    return;
+  }
+
+  resetPreview();
+  const url = URL.createObjectURL(file);
+  previewUrl = url;
+  preview.src = url;
+
+  try {
+    await preview.decode();
+  } catch (error) {
+    if (previewUrl === url) {
+      form.reset();
+      showUploadMessage('error');
+    }
+    return;
+  }
+
+  if (previewUrl !== url) {
+    return;
+  }
+
+  effectPreviews.forEach((effect) => {
+    effect.style.backgroundImage = `url("${url}")`;
+  });
+  openUploadForm();
 };
 
 const onFormSubmit = async (evt) => {
@@ -110,6 +152,7 @@ const onFormReset = (evt) => {
 
   document.removeEventListener('keydown', onDocumentKeydown);
 
+  resetPreview();
   resetScale();
   resetEffects();
   pristine.reset();
